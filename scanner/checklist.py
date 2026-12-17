@@ -188,11 +188,13 @@ def sales_cagr(f: dict) -> tuple[Optional[float], str]:
     return cagr_series(pts, max_years=10, min_years=3)
 
 
-def gross_margin(f: dict) -> tuple[Optional[float], str]:
-    rows = _yearly(f, "Income_Statement")
-    if not rows:
-        return None, "no income statement in EODHD"
-    d, r = rows[-1]
+# A latest-year gross margin this many points below the year before is treated
+# as an EODHD reclassification (Dec 2026: TNE, MP1, NXT, APX all showed their
+# FY2026 costOfRevenue swallowing operating costs, e.g. TNE 86% -> 42%).
+GM_RECLASS_DROP_PTS = 25.0
+
+
+def _gm_of(d: str, r: dict) -> tuple[Optional[float], str]:
     gp, rev = num(r.get("grossProfit")), num(r.get("totalRevenue"))
     if gp is None or not rev or rev <= 0:
         return None, f"FY{d[:4]} gross profit or revenue missing in EODHD"
@@ -201,6 +203,21 @@ def gross_margin(f: dict) -> tuple[Optional[float], str]:
         return None, (f"FY{d[:4]} grossProfit/totalRevenue = {gm:,.0f}% — outside 0–100%, "
                       "so EODHD's revenue line doesn't fit this business; not graded")
     return gm, f"FY{d[:4]} grossProfit / totalRevenue"
+
+
+def gross_margin(f: dict) -> tuple[Optional[float], str]:
+    rows = _yearly(f, "Income_Statement")
+    if not rows:
+        return None, "no income statement in EODHD"
+    gm, basis = _gm_of(*rows[-1])
+    if gm is None or len(rows) < 2:
+        return gm, basis
+    prev, prev_basis = _gm_of(*rows[-2])
+    if prev is not None and prev - gm > GM_RECLASS_DROP_PTS:
+        d, d_prev = rows[-1][0][:4], rows[-2][0][:4]
+        return prev, (f"{prev_basis}; FY{d} shows {gm:.0f}%, a {prev - gm:.0f}-point drop that looks "
+                      f"like an EODHD cost reclassification — check FY{d} accounts")
+    return gm, basis
 
 
 def eps_points(f: dict) -> list[tuple[str, Optional[float]]]:
@@ -270,15 +287,31 @@ def roic(f: dict) -> tuple[Optional[float], str]:
     return nopat / ic * 100, f"FY{d[:4]} NOPAT ({tax_note}) / avg invested capital ({len(ics)}y)"
 
 
+def _trend_analysts(f: dict) -> tuple[Optional[float], str]:
+    """Analysts behind the current-year EPS estimate (Earnings.Trend, latest '0y' row)."""
+    trend = ((f.get("Earnings") or {}).get("Trend")) or {}
+    rows = [r for r in trend.values() if isinstance(r, dict) and r.get("period") == "0y"]
+    rows.sort(key=lambda r: str(r.get("date") or ""))
+    for r in reversed(rows):
+        n = num(r.get("earningsEstimateNumberOfAnalysts"))
+        if n is None:
+            n = num(r.get("revenueEstimateNumberOfAnalysts"))
+        if n is not None:
+            return n, f"Earnings.Trend FY{str(r.get('date'))[:4]} estimate, number of analysts"
+    return None, ""
+
+
 def analyst_count(f: dict) -> tuple[Optional[float], str]:
     ar = f.get("AnalystRatings")
-    if not isinstance(ar, dict):
-        return None, "EODHD has no analyst-ratings record (often means few/no analysts — check manually)"
     keys = ["StrongBuy", "Buy", "Hold", "Sell", "StrongSell"]
-    vals = [num(ar.get(k)) for k in keys]
-    if all(v is None for v in vals):
-        return None, "EODHD analyst counts empty"
-    return float(sum(v or 0 for v in vals)), "AnalystRatings StrongBuy+Buy+Hold+Sell+StrongSell"
+    vals = [num(ar.get(k)) for k in keys] if isinstance(ar, dict) else []
+    if vals and not all(v is None for v in vals):
+        return float(sum(v or 0 for v in vals)), "AnalystRatings StrongBuy+Buy+Hold+Sell+StrongSell"
+    # ASX names usually have AnalystRatings "NA" but do carry estimate counts.
+    n, basis = _trend_analysts(f)
+    if n is not None:
+        return n, basis
+    return None, "EODHD has no analyst ratings or estimate counts (often means few/no analysts — check manually)"
 
 
 def trailing_pe(f: dict) -> Optional[float]:

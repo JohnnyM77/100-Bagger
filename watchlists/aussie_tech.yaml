@@ -1,0 +1,30 @@
+# JM's Aussie Tech watchlist (copied from Reporting-Agent
+# watchlists/aussie_tech_watchlist.yaml, Dec 2026). Run:
+#   python -m scanner.hunt --watchlist watchlists/aussie_tech.yaml
+name: Aussie Tech Watchlist
+tickers:
+  - DOC.AX
+  - AI1.AX
+  - EDU.AX
+  - CGS.AX
+  - KYP.AX
+  - OFX.AX
+  - 360.AX
+  - APX.AX
+  - TNE.AX
+  - SEK.AX
+  - AIM.AX
+  - OCL.AX
+  - CAR.AX
+  - MP1.AX
+  - IPH.AX
+  - IRE.AX
+  - EOL.AX
+  - MAQ.AX
+  - NXT.AX
+  - CDA.AX
+  - DTL.AX
+  - SGH.AX
+  - IMB.AX
+  - SHJ.AX
+  - AFL.AX

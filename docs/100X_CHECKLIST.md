@@ -12,14 +12,14 @@ EODHD has no figure, the line shows **n/a** and scores nothing (see CLAUDE.md).
 | # | Criterion | Yikes | Meh | Good | Great | How the bot gets it (EODHD) |
 |---|---|---|---|---|---|---|
 | 1 | Sales growth CAGR | <10% | 10–15% | >15% | >25% | `Financials.Income_Statement.yearly.totalRevenue`, CAGR over up to 10 FYs (at least 3) |
-| 2 | Gross margin | <20% | 20–50% | >50% | >70% | latest FY `grossProfit / totalRevenue` |
+| 2 | Gross margin | <20% | 20–50% | >50% | >70% | latest FY `grossProfit / totalRevenue`. If that is more than 25 points below the year before, EODHD has usually reclassified costs (seen Dec 2026 on TNE, MP1, NXT, SEK), so the prior FY is graded and the card says why |
 | 3 | EPS growth | <5% | 5–10% | >10% | >20% | EPS = `netIncome / commonStockSharesOutstanding` per FY, CAGR over up to 5 FYs (at least 3); n/a if either end is ≤ 0 |
 | 4 | Return on equity | <5% | 5–15% | >15% | >25% | `Highlights.ReturnOnEquityTTM` |
 | 5 | Return on invested capital | <5% | 5–15% | >15% | >25% | latest FY `operatingIncome × (1 − reported tax rate)` / average of (`totalStockholderEquity + shortLongTermDebtTotal − cashAndShortTermInvestments`) for the last 2 FYs |
 | 6 | Sound capital allocation | No | Sort of | Yes | Holy | **judgement**. Evidence shown: 5-yr share-count change, FCF history |
 | 7 | Incentives aligned | None | Sort of | Yes | Holy S& | **judgement**. Evidence shown: `SharesStats.PercentInsiders`, founder among `General.Officers` |
 | 8 | Long-term moat | None | Sort of | Yes | Holy S& | **judgement**. Use #2 and #5 as clues |
-| 9 | Number of analysts | >10 | 5–10 | <5 | 0 | sum of `AnalystRatings` StrongBuy…StrongSell; `"NA"` = n/a (check manually) |
+| 9 | Number of analysts | >10 | 5–10 | <5 | 0 | sum of `AnalystRatings` StrongBuy…StrongSell; ASX records are usually `"NA"`, so then `Earnings.Trend` latest current-year (`0y`) `earningsEstimateNumberOfAnalysts`; n/a if neither |
 | 10 | Great work culture | To avoid | OK | Unique | Cult-like | **judgement**. No data |
 | 11 | Discount to median PE | <15% | >15% | >30% | >50% | `Valuation.TrailingPE` vs median trailing PE of positive-PE sector peers in the same hunt (min 5 peers) |
 | 12 | PEG ratio | >2 | 1–2 | <1 | <0.7 | `Highlights.PEGRatio` (forward). If EODHD has none: trailing PE ÷ EPS CAGR (#3), labelled as trailing |
@@ -48,7 +48,11 @@ EODHD has no figure, the line shows **n/a** and scores nothing (see CLAUDE.md).
    email, plus JSON and Markdown in `scanner/data/outputs/`.
 
 Use `python -m scanner.hunt --ticker KPG --ticker XYZ` to run the checklist on
-any ASX names you already have in mind.
+any ASX names you already have in mind, or
+`python -m scanner.hunt --watchlist watchlists/aussie_tech.yaml` to rank a whole
+watchlist (league table, best % of available points first, then a card each).
+A watchlist file is a YAML `tickers:` list, the same shape as the
+Reporting-Agent watchlists. Neither mode sends an email.
 
 ## Caveats (in keeping with the article)
 

@@ -126,3 +126,49 @@ def test_opportunity_ranking_prefers_quality_and_skips_thin_data():
     assert "THIN.AU" in skipped
     o = opps[0]
     assert 0 < o.score <= 100 and o.bucket.startswith("Quality")
+
+
+def test_gross_margin_ignores_eodhd_cost_reclassification():
+    # Dec 2026: EODHD's FY2026 rows for TNE/MP1/NXT put operating costs in
+    # costOfRevenue (TNE 86% -> 42%). A drop that big uses the prior year, labelled.
+    rec = _record()
+    rec["Financials"]["Income_Statement"]["yearly"]["2025-06-30"]["grossProfit"] = "10"
+    cl = build("TST.AU", rec, CFG)
+    m = cl.metrics["gross_margin"]
+    assert m.value == pytest.approx(60.0)          # FY2024: 120 / 200
+    assert "reclassification" in m.basis and "FY2025 shows 4%" in m.basis
+
+
+def test_gross_margin_small_drop_is_kept():
+    rec = _record()
+    rec["Financials"]["Income_Statement"]["yearly"]["2025-06-30"]["grossProfit"] = "125"
+    cl = build("TST.AU", rec, CFG)
+    assert cl.metrics["gross_margin"].value == pytest.approx(50.0)
+
+
+def test_asx_analyst_count_comes_from_earnings_trend():
+    # ASX records have AnalystRatings "NA" but Earnings.Trend carries counts.
+    rec = _record()
+    rec["Earnings"] = {"Trend": {
+        "2024-06-30": {"date": "2024-06-30", "period": "0y", "earningsEstimateNumberOfAnalysts": "9.0000"},
+        "2025-06-30": {"date": "2025-06-30", "period": "0y", "earningsEstimateNumberOfAnalysts": "3.0000"},
+        "2026-06-30": {"date": "2026-06-30", "period": "+1y", "earningsEstimateNumberOfAnalysts": "2.0000"},
+    }}
+    m = build("TST.AU", rec, CFG).metrics["analysts"]
+    assert m.value == 3 and m.grade == "Good"
+    assert "Earnings.Trend FY2025" in m.basis
+
+
+def test_watchlist_yaml_loads_tickers(tmp_path):
+    from scanner.hunt import load_watchlist
+    p = tmp_path / "w.yaml"
+    p.write_text("name: X\ntickers:\n  - TNE.AX\n  - OCL.AX\n", encoding="utf-8")
+    assert load_watchlist(str(p)) == ["TNE.AX", "OCL.AX"]
+    assert [eodhd.symbol(t) for t in load_watchlist(str(p))] == ["TNE.AU", "OCL.AU"]
+
+
+def test_repo_watchlist_parses():
+    from pathlib import Path
+    from scanner.hunt import load_watchlist
+    path = Path(__file__).resolve().parents[1] / "watchlists" / "aussie_tech.yaml"
+    assert len(load_watchlist(str(path))) == 25

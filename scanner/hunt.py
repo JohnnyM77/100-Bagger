@@ -6,6 +6,7 @@ Usage:
     python -m scanner.hunt --limit 40         # only the first 40 pre-filtered names (testing)
     python -m scanner.hunt --ticker KPG       # one company's checklist card
     python -m scanner.hunt --ticker KPG --ticker PME
+    python -m scanner.hunt --watchlist watchlists/aussie_tech.yaml   # rank a watchlist
 
 Pipeline (all data from EODHD — see CLAUDE.md):
   1. EODHD /screener: every ASX stock with market cap, sector, liquidity, EPS
@@ -29,6 +30,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 from pathlib import Path
 from typing import Optional
+
+import yaml
 
 from . import eodhd
 from .checklist import (GRADE_ICON, QUANT_ORDER, CompanyChecklist, build,
@@ -239,9 +242,11 @@ def write_report(ranked: list[CompanyChecklist], meta: dict, cfg: dict,
 # CLI
 # ---------------------------------------------------------------------------
 
-def single_tickers(tickers: list[str], cfg: dict) -> None:
+def single_tickers(tickers: list[str], cfg: dict, *, ranked: bool = False) -> list[CompanyChecklist]:
     """Checklist cards for named tickers. PE-discount uses sector peers from
-    the EODHD screener (same pre-filter as the hunt) when available."""
+    the EODHD screener (same pre-filter as the hunt) when available. With
+    ``ranked``, print a league table (best % of available points first) above
+    the cards."""
     syms = [eodhd.symbol(t) for t in tickers]
     funds, failed = fetch_fundamentals(syms)
     for s, why in failed.items():
@@ -261,19 +266,44 @@ def single_tickers(tickers: list[str], cfg: dict) -> None:
         aud_usd, fx_asof = eodhd.fx_rate("AUD", "USD")
     except eodhd.EODHDError:
         aud_usd, fx_asof = None, ""
+    cls = []
     for s, f in funds.items():
         sector = str((f.get("General") or {}).get("Sector") or "")
         med = medians.get(sector)
-        cl = build(s, f, cfg, aud_usd=aud_usd, fx_asof=fx_asof,
-                   sector_median_pe=med[0] if med else None, peer_count=med[1] if med else 0)
+        cls.append(build(s, f, cfg, aud_usd=aud_usd, fx_asof=fx_asof,
+                         sector_median_pe=med[0] if med else None, peer_count=med[1] if med else 0))
+    if ranked:
+        cls = rank(cls, 0)
+        print(watchlist_table(cls))
+    for cl in cls:
         print(render_card(cl, cfg))
     print(f"_EODHD requests: {eodhd.stats['requests']}. Peer PE = screener price / EPS._")
+    return cls
+
+
+def watchlist_table(cls: list[CompanyChecklist]) -> str:
+    """Markdown league table for a watchlist, ranked by % of available points."""
+    head = "| # | Ticker | Name | Sector | Score | " + " | ".join(SHORT[k] for k in QUANT_ORDER) + " |"
+    sep = "|" + "---|" * (5 + len(QUANT_ORDER))
+    lines = [head, sep]
+    for i, c in enumerate(cls, 1):
+        lines.append(_row(i, c))
+    return "\n".join(lines) + "\n"
+
+
+def load_watchlist(path: str) -> list[str]:
+    """Tickers from a watchlist YAML (``tickers:`` list, same shape as the
+    Reporting-Agent watchlists). ``.AX`` suffixes are fine."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    tickers = data.get("tickers") if isinstance(data, dict) else data
+    return [str(t).strip() for t in (tickers or []) if str(t).strip()]
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="100x-checklist hunt over the ASX (EODHD data only).")
     ap.add_argument("--ticker", action="append", help="Show the checklist card for this ticker (repeatable)")
     ap.add_argument("--limit", type=int, default=0, help="Only score the first N pre-filtered names")
+    ap.add_argument("--watchlist", help="Rank every ticker in this watchlist YAML (tickers: [...])")
     ap.add_argument("--no-email", action="store_true")
     args = ap.parse_args()
 
@@ -281,6 +311,9 @@ def main() -> None:
     if not eodhd.is_configured():
         raise SystemExit("EODHD_API_TOKEN is not set. This bot only uses EODHD data — refusing to run without it.")
 
+    if args.watchlist:
+        single_tickers(load_watchlist(args.watchlist), cfg, ranked=True)
+        return
     if args.ticker:
         single_tickers(args.ticker, cfg)
         return
