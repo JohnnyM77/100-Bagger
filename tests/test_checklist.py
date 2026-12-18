@@ -185,3 +185,18 @@ def test_zero_analysts_in_earnings_trend_is_not_data():
     }}
     m = build("TST.AU", rec, CFG).metrics["analysts"]
     assert m.value == 13 and "FY2024" in m.basis
+
+
+def test_watchlist_json_is_ranked_and_carries_grades_only():
+    from scanner.hunt import watchlist_json
+    good = build("AAA.AU", _record(), CFG, aud_usd=0.65, sector_median_pe=20.0, peer_count=8)
+    thin = _record()
+    thin["Financials"] = {}
+    weak = build("BBB.AU", thin, CFG)
+    doc = watchlist_json([good, weak], "Test list")
+    assert doc["watchlist"] == "Test list" and doc["source"] == "EODHD"
+    assert [r["ticker"] for r in doc["rows"]] == ["ASX:AAA", "ASX:BBB"]
+    row = doc["rows"][0]
+    assert row["rank"] == 1 and row["points"] == good.points
+    assert row["metrics"]["sales_cagr"]["grade"] == good.metrics["sales_cagr"].grade
+    assert doc["rows"][1]["metrics"]["sales_cagr"]["display"] == "n/a"

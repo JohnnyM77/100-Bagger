@@ -291,6 +291,33 @@ def watchlist_table(cls: list[CompanyChecklist]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def watchlist_json(cls: list[CompanyChecklist], name: str) -> dict:
+    """Compact, public-safe summary of a ranked watchlist for a dashboard:
+    scores and grades only (no positions, no holdings)."""
+    rows = []
+    for i, c in enumerate(cls, 1):
+        rows.append({
+            "rank": i,
+            "ticker": eodhd.display_ticker(c.symbol),
+            "name": c.name,
+            "sector": c.sector,
+            "points": c.points,
+            "max_points": c.max_points,
+            "pct": round(c.pct, 1) if c.pct is not None else None,
+            "scored": len(c.scored),
+            "data_as_of": c.data_as_of,
+            "metrics": {k: {"grade": c.metrics[k].grade, "display": c.metrics[k].display}
+                        for k in QUANT_ORDER},
+        })
+    return {"watchlist": name, "source": eodhd.SOURCE, "run_date": date.today().isoformat(),
+            "eodhd_requests": eodhd.stats["requests"], "rows": rows}
+
+
+def load_watchlist_name(path: str) -> str:
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    return str(data.get("name") or Path(path).stem) if isinstance(data, dict) else Path(path).stem
+
+
 def load_watchlist(path: str) -> list[str]:
     """Tickers from a watchlist YAML (``tickers:`` list, same shape as the
     Reporting-Agent watchlists). ``.AX`` suffixes are fine."""
@@ -304,6 +331,7 @@ def main() -> None:
     ap.add_argument("--ticker", action="append", help="Show the checklist card for this ticker (repeatable)")
     ap.add_argument("--limit", type=int, default=0, help="Only score the first N pre-filtered names")
     ap.add_argument("--watchlist", help="Rank every ticker in this watchlist YAML (tickers: [...])")
+    ap.add_argument("--json", help="With --watchlist: also write the ranked list as JSON here")
     ap.add_argument("--no-email", action="store_true")
     args = ap.parse_args()
 
@@ -312,7 +340,13 @@ def main() -> None:
         raise SystemExit("EODHD_API_TOKEN is not set. This bot only uses EODHD data — refusing to run without it.")
 
     if args.watchlist:
-        single_tickers(load_watchlist(args.watchlist), cfg, ranked=True)
+        cls = single_tickers(load_watchlist(args.watchlist), cfg, ranked=True)
+        if args.json:
+            out = Path(args.json)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(watchlist_json(cls, load_watchlist_name(args.watchlist)), indent=2),
+                           encoding="utf-8")
+            print(f"  JSON: {out}")
         return
     if args.ticker:
         single_tickers(args.ticker, cfg)

@@ -52,7 +52,9 @@ any ASX names you already have in mind, or
 `python -m scanner.hunt --watchlist watchlists/aussie_tech.yaml` to rank a whole
 watchlist (league table, best % of available points first, then a card each).
 A watchlist file is a YAML `tickers:` list, the same shape as the
-Reporting-Agent watchlists. Neither mode sends an email.
+Reporting-Agent watchlists. Neither mode sends an email. Add
+`--json out.json` to the watchlist run to also write the ranked list as JSON
+(scores and grades only); Reporting-Agent's dashboard reads that file.
 
 ## Year by year (`python -m scanner.history`)
 
