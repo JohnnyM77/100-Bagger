@@ -73,7 +73,7 @@ def test_missing_data_is_na_never_guessed():
                 "market_cap_usd_bn"):
         assert cl.metrics[key].value is None, key
         assert cl.metrics[key].display == "n/a"
-    assert cl.points == 0 and cl.max_points == 0
+    assert cl.points == 0 and cl.max_points == 27
 
 
 def test_negative_start_eps_gives_no_cagr():
@@ -200,3 +200,26 @@ def test_watchlist_json_is_ranked_and_carries_grades_only():
     assert row["rank"] == 1 and row["points"] == good.points
     assert row["metrics"]["sales_cagr"]["grade"] == good.metrics["sales_cagr"].grade
     assert doc["rows"][1]["metrics"]["sales_cagr"]["display"] == "n/a"
+
+
+def test_missing_lines_score_zero_out_of_27_not_a_smaller_total():
+    # 18 Dec 2026: DOC/EDU/AFL had no EPS growth, PE or PEG and were scored
+    # out of 15-18, which ranked them above OCL scored out of 27. JM: a line
+    # with no figure scores 0, and everyone is marked out of 27.
+    rec = _record()
+    rec["Financials"]["Income_Statement"]["yearly"]["2021-06-30"]["netIncome"] = "-5"
+    cl = build("TST.AU", rec, CFG)
+    assert cl.metrics["eps_cagr"].grade is None and cl.metrics["eps_cagr"].display == "n/a"
+    assert cl.max_points == 27
+    assert cl.pct == pytest.approx(100.0 * cl.points / 27)
+
+
+def test_ranking_is_by_points_out_of_the_same_total():
+    from scanner.hunt import rank
+    full = build("AAA.AU", _record(), CFG, aud_usd=0.65, sector_median_pe=20.0, peer_count=8)
+    thin = _record()
+    for k in ("Valuation", "Highlights"):
+        thin[k] = {}
+    few = build("BBB.AU", thin, CFG)
+    assert full.points > few.points
+    assert [c.symbol for c in rank([few, full], 0)] == ["AAA.AU", "BBB.AU"]

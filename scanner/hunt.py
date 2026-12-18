@@ -144,7 +144,7 @@ def score_all(funds: dict[str, dict], cfg: dict) -> tuple[list[CompanyChecklist]
 
 def rank(cls: list[CompanyChecklist], min_scored: int) -> list[CompanyChecklist]:
     eligible = [c for c in cls if len(c.scored) >= min_scored]
-    return sorted(eligible, key=lambda c: (c.pct or 0, c.points, len(c.scored)), reverse=True)
+    return sorted(eligible, key=lambda c: (c.points, len(c.scored)), reverse=True)
 
 
 # ---------------------------------------------------------------------------
@@ -245,7 +245,7 @@ def write_report(ranked: list[CompanyChecklist], meta: dict, cfg: dict,
 def single_tickers(tickers: list[str], cfg: dict, *, ranked: bool = False) -> list[CompanyChecklist]:
     """Checklist cards for named tickers. PE-discount uses sector peers from
     the EODHD screener (same pre-filter as the hunt) when available. With
-    ``ranked``, print a league table (best % of available points first) above
+    ``ranked``, print a league table (most points out of 27 first) above
     the cards."""
     syms = [eodhd.symbol(t) for t in tickers]
     funds, failed = fetch_fundamentals(syms)
@@ -282,7 +282,7 @@ def single_tickers(tickers: list[str], cfg: dict, *, ranked: bool = False) -> li
 
 
 def watchlist_table(cls: list[CompanyChecklist]) -> str:
-    """Markdown league table for a watchlist, ranked by % of available points."""
+    """Markdown league table for a watchlist, ranked by points out of 27."""
     head = "| # | Ticker | Name | Sector | Score | " + " | ".join(SHORT[k] for k in QUANT_ORDER) + " |"
     sep = "|" + "---|" * (5 + len(QUANT_ORDER))
     lines = [head, sep]

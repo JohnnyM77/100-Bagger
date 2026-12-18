@@ -51,8 +51,10 @@ class Opportunity:
 
 
 def _avg(cl: CompanyChecklist, keys: list[str]) -> tuple[Optional[float], int]:
+    # n/a lines score 0 over the full set of keys (JM, 18 Dec 2026: no
+    # shrinking the denominator); the count of graded lines still gates entry.
     pts = [cl.metrics[k].points for k in keys if cl.metrics[k].grade is not None]
-    return (sum(pts) / len(pts), len(pts)) if pts else (None, 0)
+    return (sum(pts) / len(keys), len(pts)) if pts else (None, 0)
 
 
 def bucket_for(price: float) -> str:

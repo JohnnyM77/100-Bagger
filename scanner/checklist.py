@@ -86,11 +86,16 @@ class CompanyChecklist:
 
     @property
     def max_points(self) -> int:
-        return 3 * len(self.scored)
+        # JM, 18 Dec 2026: every company is scored out of the same total (all
+        # nine number lines x 3 = 27). A line EODHD can't fill (no earnings,
+        # no peers, no data) scores 0. It is still shown as n/a, never
+        # given a made-up value, but it no longer shrinks the denominator,
+        # which put loss-makers scored on 5 lines above OCL scored on 9.
+        return 3 * len(QUANT_ORDER)
 
     @property
     def pct(self) -> Optional[float]:
-        return 100.0 * self.points / self.max_points if self.max_points else None
+        return 100.0 * self.points / self.max_points
 
     def to_dict(self) -> dict:
         d = asdict(self)

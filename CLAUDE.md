@@ -16,7 +16,11 @@ figure this repo uses or prints **must come from EODHD**, through
 - **If EODHD has no figure, show `n/a` with the reason.** A missing number is
   acceptable; a guessed one is not. No fallback to another source, no
   placeholder values, no "typical" or sector-average stand-ins, no defaulting
-  missing data to 0 when 0 would change a score.
+  a missing *figure* to 0.
+- **Checklist scoring (JM, 18 Dec 2026): everyone is marked out of 27.** A
+  checklist line with no figure shows n/a and scores 0 points. Never shrink
+  the denominator to the lines that could be graded: that ranked loss-makers
+  scored on 5 lines above OCL scored on 9.
 - **No second data source.** Do not add yfinance / Yahoo prices, FMP, Alpha
   Vantage, scraped quote pages or hand-typed numbers. `tests/test_eodhd_only.py`
   fails the build if one appears in `scanner/` or its workflow.
