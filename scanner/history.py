@@ -8,6 +8,7 @@ the year end, and grade it with the same ``checklist.build`` as today.
 
 Usage:
     python -m scanner.history --ticker OCL --ticker TNE --years 5
+    python -m scanner.history --watchlist FILE --json OUT.json   # for the dashboard chart
 
 All inputs are EODHD (see CLAUDE.md). Point-in-time differences from the live
 checklist, each stated on the output:
@@ -119,20 +120,60 @@ def render(sym: str, rows: list[tuple[str, Optional[str], CompanyChecklist]]) ->
     return "\n".join(lines) + "\n"
 
 
+def history_json(results: dict[str, list[tuple[str, Optional[str], CompanyChecklist]]]) -> dict:
+    """Year-by-year scores per ticker for a dashboard chart (scores only)."""
+    import datetime as _dt
+    out = {}
+    for sym, rows in results.items():
+        out[eodhd.display_ticker(sym)] = [
+            {"fy": fy[:4], "fy_end": fy, "priced": pdate, "points": cl.points,
+             "max_points": cl.max_points, "scored": len(cl.scored),
+             "pe": round(cl.trailing_pe, 2) if cl.trailing_pe else None,
+             "metrics": {k: {"value": round(cl.metrics[k].value, 4) if cl.metrics[k].value is not None else None,
+                             "grade": cl.metrics[k].grade} for k in QUANT_ORDER}}
+            for fy, pdate, cl in rows
+        ]
+    return {"source": eodhd.SOURCE, "run_date": _dt.date.today().isoformat(),
+            "note": "Each year re-scored as known ~60 days after year end; "
+                    "PE discount to peers is n/a (0 points) in past years.",
+            "tickers": out}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="100x checklist, year by year (EODHD data only).")
-    ap.add_argument("--ticker", action="append", required=True)
+    ap.add_argument("--ticker", action="append", default=[])
+    ap.add_argument("--watchlist", help="Every ticker in this watchlist YAML (tickers: [...])")
     ap.add_argument("--years", type=int, default=5)
+    ap.add_argument("--json", help="Also write the yearly scores as JSON here")
     args = ap.parse_args()
     if not eodhd.is_configured():
         raise SystemExit("EODHD_API_TOKEN is not set. This bot only uses EODHD data — refusing to run without it.")
+    tickers = list(args.ticker)
+    if args.watchlist:
+        from .hunt import load_watchlist
+        tickers += load_watchlist(args.watchlist)
+    if not tickers:
+        raise SystemExit("Give --ticker or --watchlist.")
     cfg = load_config()
     fx = eodhd.eod("AUDUSD.FOREX", start="2010-01-01")
-    for t in args.ticker:
+    results = {}
+    for t in tickers:
         sym = eodhd.symbol(t)
-        f = eodhd.fundamentals(sym)
-        prices = eodhd.eod(sym, start="2010-01-01")
-        print(render(sym, history(sym, f, prices, fx, cfg, args.years)))
+        try:
+            f = eodhd.fundamentals(sym)
+            prices = eodhd.eod(sym, start="2010-01-01")
+        except eodhd.EODHDError as exc:
+            print(f"{sym}: {exc}")
+            continue
+        results[sym] = history(sym, f, prices, fx, cfg, args.years)
+        print(render(sym, results[sym]))
+    if args.json:
+        from pathlib import Path
+        import json
+        out = Path(args.json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(history_json(results), indent=2), encoding="utf-8")
+        print(f"  JSON: {out}")
 
 
 if __name__ == "__main__":

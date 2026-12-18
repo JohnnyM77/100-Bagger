@@ -7,7 +7,8 @@ The article's message is **buy right, then hold on**. This bot handles the
 
 Each line is graded **Yikes / Meh / Good / Great** (0 / 1 / 2 / 3 points).
 Thresholds are in `config/checklist.yaml`. All inputs come from EODHD. If
-EODHD has no figure, the line shows **n/a** and scores nothing (see CLAUDE.md).
+EODHD has no figure, the line shows **n/a** and scores 0. Every company is
+marked out of the same 27 points (9 lines x 3), whatever it is missing (see CLAUDE.md).
 
 | # | Criterion | Yikes | Meh | Good | Great | How the bot gets it (EODHD) |
 |---|---|---|---|---|---|---|
@@ -35,10 +36,9 @@ EODHD has no figure, the line shows **n/a** and scores nothing (see CLAUDE.md).
    daily value traded must be at least A$20k.
 2. **EODHD fundamentals** for each survivor (cached 7 days).
 3. **Grade** the 9 quantitative lines. A company needs data on at least 6 of
-   them to be ranked. Ranking is by % of available points, so n/a neither
-   helps nor hurts.
+   them to be ranked. Ranking is by points out of 27; an n/a line scores 0.
 4. **Opportunity ranking** (`scanner/opportunity.py`): Quality = average
-   grade on lines 1–5; Price = average grade on lines 11–13; score =
+   grade on lines 1–5; Price = average grade on lines 11–13 (n/a counts as 0); score =
    60% quality + 40% price, scaled to 100. A company needs quality ≥ 1.8/3,
    at least 4 quality and 2 price lines with EODHD data. Buckets: *Quality at
    a cheap price* / *at a fair price* / *priced for it — watchlist*. The top
@@ -50,7 +50,7 @@ EODHD has no figure, the line shows **n/a** and scores nothing (see CLAUDE.md).
 Use `python -m scanner.hunt --ticker KPG --ticker XYZ` to run the checklist on
 any ASX names you already have in mind, or
 `python -m scanner.hunt --watchlist watchlists/aussie_tech.yaml` to rank a whole
-watchlist (league table, best % of available points first, then a card each).
+watchlist (league table, most points out of 27 first, then a card each).
 A watchlist file is a YAML `tickers:` list, the same shape as the
 Reporting-Agent watchlists. Neither mode sends an email. Add
 `--json out.json` to the watchlist run to also write the ranked list as JSON
@@ -65,7 +65,9 @@ the financial rows up to that year, priced at the first EODHD close at least
 over average equity, PE is price over that year's EPS, PEG is that PE over the
 historical EPS CAGR, and the analyst count is EODHD's estimate row for that
 year. Line 11 (PE discount to peers) is n/a, because peers' past PEs are not
-fetched.
+fetched, so it scores 0 in past years.
+`--watchlist FILE --json OUT` does every ticker in a watchlist and writes the
+yearly points (out of 27) for the Reporting-Agent dashboard chart.
 
 ## Caveats (in keeping with the article)
 
@@ -77,8 +79,8 @@ fetched.
   before relying on #2.
 - A gross margin outside 0–100%, or ROIC where invested capital is under 5%
   of total assets, is shown as n/a with the reason, never graded.
-- Ranking is by % of the points available, so a recent listing with 3 years
-  of history (EPS growth n/a) can rank above a 10-year compounder. Look at
-  the "x/24" figure as well as the %.
+- Every company is scored out of 27, so a line EODHD can't fill (no
+  earnings history, no PE peers) costs the company those points. A young or
+  loss-making company ranks lower for it, by design (JM, 18 Dec 2026).
 - Small ASX companies often have no EODHD analyst or PEG record, so lines 9
   and 12 are frequently n/a. That is reported honestly, not filled in.
