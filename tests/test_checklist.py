@@ -172,3 +172,16 @@ def test_repo_watchlist_parses():
     from scanner.hunt import load_watchlist
     path = Path(__file__).resolve().parents[1] / "watchlists" / "aussie_tech.yaml"
     assert len(load_watchlist(str(path))) == 25
+
+
+def test_zero_analysts_in_earnings_trend_is_not_data():
+    # PME FY2024: EODHD's Trend row held 0.0000 placeholders, which graded
+    # "Great: 0 analysts" for a stock with 13+ analysts.
+    rec = _record()
+    rec["Earnings"] = {"Trend": {
+        "2024-06-30": {"date": "2024-06-30", "period": "0y", "earningsEstimateNumberOfAnalysts": "13.0000"},
+        "2025-06-30": {"date": "2025-06-30", "period": "0y", "earningsEstimateNumberOfAnalysts": "0.0000",
+                       "revenueEstimateNumberOfAnalysts": "0.00"},
+    }}
+    m = build("TST.AU", rec, CFG).metrics["analysts"]
+    assert m.value == 13 and "FY2024" in m.basis

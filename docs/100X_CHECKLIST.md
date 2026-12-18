@@ -54,6 +54,17 @@ watchlist (league table, best % of available points first, then a card each).
 A watchlist file is a YAML `tickers:` list, the same shape as the
 Reporting-Agent watchlists. Neither mode sends an email.
 
+## Year by year (`python -m scanner.history`)
+
+`python -m scanner.history --ticker OCL --ticker TNE --years 5` re-scores each of
+the last 5 fiscal years as it looked when that year's results were out: only
+the financial rows up to that year, priced at the first EODHD close at least
+60 days after the year end, FX at the same date. ROE is that year's net income
+over average equity, PE is price over that year's EPS, PEG is that PE over the
+historical EPS CAGR, and the analyst count is EODHD's estimate row for that
+year. Line 11 (PE discount to peers) is n/a, because peers' past PEs are not
+fetched.
+
 ## Caveats (in keeping with the article)
 
 - This is a filter, not a verdict. The article itself says luck is a factor,

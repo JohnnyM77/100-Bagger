@@ -294,9 +294,11 @@ def _trend_analysts(f: dict) -> tuple[Optional[float], str]:
     rows.sort(key=lambda r: str(r.get("date") or ""))
     for r in reversed(rows):
         n = num(r.get("earningsEstimateNumberOfAnalysts"))
-        if n is None:
+        if not n:
             n = num(r.get("revenueEstimateNumberOfAnalysts"))
-        if n is not None:
+        # EODHD fills rows it has no estimate for with 0.0000, so 0 here is
+        # "no data", not "no analysts": look further back instead.
+        if n:
             return n, f"Earnings.Trend FY{str(r.get('date'))[:4]} estimate, number of analysts"
     return None, ""
 
