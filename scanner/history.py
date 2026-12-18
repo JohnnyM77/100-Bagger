@@ -127,7 +127,10 @@ def history_json(results: dict[str, list[tuple[str, Optional[str], CompanyCheckl
     for sym, rows in results.items():
         out[eodhd.display_ticker(sym)] = [
             {"fy": fy[:4], "fy_end": fy, "priced": pdate, "points": cl.points,
-             "max_points": cl.max_points, "scored": len(cl.scored)}
+             "max_points": cl.max_points, "scored": len(cl.scored),
+             "pe": round(cl.trailing_pe, 2) if cl.trailing_pe else None,
+             "metrics": {k: {"value": round(cl.metrics[k].value, 4) if cl.metrics[k].value is not None else None,
+                             "grade": cl.metrics[k].grade} for k in QUANT_ORDER}}
             for fy, pdate, cl in rows
         ]
     return {"source": eodhd.SOURCE, "run_date": _dt.date.today().isoformat(),
