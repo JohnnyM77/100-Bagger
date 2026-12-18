@@ -52,7 +52,7 @@ def test_history_json_gives_points_out_of_27_per_year():
 
 def test_history_json_carries_each_line_per_year_for_charts():
     from scanner.history import history_json
-    rows = history("TST.AU", _record(), _prices(), [{"date": "2024-08-29", "close": 0.65}], CFG, years=1)
+    rows = history("TST.AU", _record(), _prices(), [{"date": "2024-08-29", "close": 0.65}], CFG, years=2)
     y = history_json({"TST.AU": rows})["tickers"]["ASX:TST"][0]
     assert y["metrics"]["roe"]["value"] == pytest.approx(22 / 147.5 * 100, abs=0.01)
     assert y["metrics"]["pe_discount"] == {"value": None, "grade": None}
