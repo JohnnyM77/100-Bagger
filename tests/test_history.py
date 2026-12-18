@@ -38,3 +38,13 @@ def test_history_scores_each_year_without_future_data():
     fy24 = rows[0][2]
     assert fy24.metrics["sales_cagr"].basis.endswith("FY2024 (3y)")
     assert fy24.metrics["pe_discount"].value is None   # no peer history: n/a, never guessed
+
+
+def test_history_json_gives_points_out_of_27_per_year():
+    from scanner.history import history_json
+    rows = history("TST.AU", _record(), _prices(), [{"date": "2024-08-29", "close": 0.65}], CFG, years=2)
+    doc = history_json({"TST.AU": rows})
+    years = doc["tickers"]["ASX:TST"]
+    assert [y["fy"] for y in years] == ["2024", "2025"]
+    assert all(y["max_points"] == 27 for y in years)
+    assert years[0]["points"] == rows[0][2].points

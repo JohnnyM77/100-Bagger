@@ -65,7 +65,9 @@ the financial rows up to that year, priced at the first EODHD close at least
 over average equity, PE is price over that year's EPS, PEG is that PE over the
 historical EPS CAGR, and the analyst count is EODHD's estimate row for that
 year. Line 11 (PE discount to peers) is n/a, because peers' past PEs are not
-fetched.
+fetched, so it scores 0 in past years.
+`--watchlist FILE --json OUT` does every ticker in a watchlist and writes the
+yearly points (out of 27) for the Reporting-Agent dashboard chart.
 
 ## Caveats (in keeping with the article)
 
